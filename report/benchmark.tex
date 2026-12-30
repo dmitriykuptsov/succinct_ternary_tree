@@ -1,0 +1,178 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[letterpaper,left=49pt,right=49pt,top=65pt,bottom=60pt,headheight=15pt,headsep=18pt,footskip=30pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{tgpagella}
+\usepackage[default]{sourcesanspro}
+\usepackage{microtype,booktabs,ragged2e,fancyhdr}
+\usepackage{tikz,csvsimple,xfp}
+\usepackage{hyperref}
+\definecolor{Ink}{HTML}{173044}
+\definecolor{Sub}{HTML}{496275}
+\definecolor{Teal}{HTML}{006F68}
+\definecolor{Steel}{HTML}{486D93}
+\definecolor{Ochre}{HTML}{AA5625}
+\definecolor{Rule}{HTML}{C8D7DA}
+\definecolor{Mist}{HTML}{EAF2F2}
+\hypersetup{pdftitle={Memory and lookup time in static dictionaries},pdfauthor={C11 benchmark study},
+ colorlinks=true,urlcolor=Teal}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\color{Teal}\fontsize{9}{10}\selectfont\bfseries STATIC DICTIONARIES\enspace / \enspace EXPERIMENTAL REPORT}
+\fancyhead[R]{\color{Sub}\small 30 December 2026}
+\fancyfoot[L]{\color{Sub}\footnotesize C11 simulator\quad / \quad Apple M1\quad / \quad 64-bit pointers and rank counters}
+\fancyfoot[R]{\color{Teal}\small\bfseries \thepage\enspace /\enspace 3}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\titleline}[1]{{\rmfamily\bfseries\fontsize{29}{34}\selectfont #1\par}\vspace{4pt}}
+\newcommand{\sectionline}[1]{\par\vspace{6pt}{\fontsize{16}{19}\selectfont\bfseries #1\par}}
+\newcommand{\note}[1]{{\color{Sub}\fontsize{10}{12}\selectfont #1\par}}
+\newcommand{\kicker}[1]{{\fontsize{9.5}{11}\selectfont\color{Teal}\bfseries #1\par}}
+\newcommand{\divider}{\par\noindent{\color{Rule}\rule{\linewidth}{0.55pt}}\par}
+\newcommand{\us}{\textmu s}
+\newcommand{\numprint}[2]{\pgfmathprintnumber[assume math mode,fixed,precision=#1,fixed zerofill,1000 sep={,}]{\fpeval{#2}}}
+
+% One row per experiment and variant. Keep all chart geometry data-driven.
+\csvreader{results/summary.csv}{}{%
+  \expandafter\xdef\csname val-\csvcoli-\csvcolii-bytes\endcsname{\csvcoliv}%
+  \expandafter\xdef\csname val-\csvcoli-\csvcolii-mean\endcsname{\csvcolv}%
+  \expandafter\xdef\csname val-\csvcoli-\csvcolii-med\endcsname{\csvcolvi}%
+  \expandafter\xdef\csname val-\csvcoli-\csvcolii-high\endcsname{\csvcolvii}%
+}
+\newcommand{\get}[3]{\csname val-#1-#2-#3\endcsname}
+\newcommand{\mib}[2]{\numprint{2}{\get{#1}{#2}{bytes}/1048576}}
+\newcommand{\micros}[3]{\numprint{3}{\get{#1}{#2}{#3}}}
+\newcommand{\saving}[2]{\numprint{1}{100*(1-\get{#1}{succinct}{#2}/\get{#1}{binary}{#2})}\%}
+\newcommand{\barrow}[5]{%
+  \node[anchor=west,text=#5,font=\bfseries] at (0,#1) {#4};
+  \fill[Mist] (128,#1-4) rectangle (248,#1+4);
+  \fill[#5] (128,#1-4) rectangle (\fpeval{128+120*\get{#2}{#3}{bytes}/\get{#2}{ternary}{bytes}},#1+4);
+  \node[anchor=east] at (293,#1) {\mib{#2}{#3}};
+  \fill[Mist] (330,#1-4) rectangle (458,#1+4);
+  \fill[#5] (330,#1-4) rectangle (\fpeval{330+128*\get{#2}{#3}{mean}/\get{#2}{dense}{mean}},#1+4);
+  \node[anchor=east] at (506,#1) {\micros{#2}{#3}{mean}};
+}
+\newcommand{\bars}[1]{%
+\begin{tikzpicture}[x=1pt,y=1pt,every node/.style={inner sep=0pt,font=\small}]
+  \node[anchor=west,text=Sub] at (0,96) {Representation};
+  \node[anchor=west,text=Sub] at (128,96) {Retained memory (MiB)};
+  \node[anchor=west,text=Sub] at (330,96) {Mean search time (\us)};
+  \draw[Rule] (0,85)--(506,85);
+  \barrow{71}{#1}{binary}{Balanced binary}{Steel}
+  \barrow{49}{#1}{ternary}{Pointer ternary}{Ink}
+  \barrow{27}{#1}{succinct}{Succinct, byte labels}{Teal}
+  \barrow{5}{#1}{dense}{Succinct, dense labels}{Ochre}
+\end{tikzpicture}\par}
+\newcommand{\measure}[3]{#3 &
+  \numprint{0}{\get{#1}{#2}{bytes}} &
+  \mib{#1}{#2} & \micros{#1}{#2}{mean} &
+  \micros{#1}{#2}{med} & \micros{#1}{#2}{high}\\}
+\newcommand{\block}[2]{%
+ \multicolumn{6}{@{}l}{\color{Sub}\bfseries #2}\\[2pt]
+ \measure{#1}{binary}{Balanced binary}
+ \measure{#1}{ternary}{Pointer ternary}
+ \measure{#1}{succinct}{\textcolor{Teal}{\bfseries Succinct, byte labels}}
+ \measure{#1}{dense}{Succinct, dense labels}}
+\newcommand{\timingrow}[2]{#2 & \micros{words-16384-64}{#1}{mean} &
+ \micros{words-131072-64}{#1}{mean} & \micros{words-full-64}{#1}{mean} &
+ \micros{words-mixed-64}{#1}{mean}\\}
+
+\begin{document}
+\color{Ink}\RaggedRight
+\titleline{Memory and lookup time}
+{\fontsize{13}{17}\selectfont
+The succinct ternary tree with byte labels used the least memory in both large tests.
+The pointer ternary tree answered queries fastest.\par}
+\divider
+\sectionline{235,976 English dictionary entries}
+\note{Full web2 word list \enspace / \enspace 100 passes \enspace / \enspace 23,597,600 successful searches per tree}
+\vspace{6pt}
+\bars{words-full-64}
+Compared with the balanced binary tree, the byte-label tree used
+\textbf{\saving{words-full-64}{bytes} less memory} and took
+\textbf{\saving{words-full-64}{mean} less time} per successful lookup.
+\divider
+\sectionline{1,000,000 generated keys}
+\note{Random lowercase strings, 6--12 bytes \enspace / \enspace 20 passes \enspace / \enspace 20,000,000 successful searches per tree}
+\vspace{6pt}
+\bars{generated-1000000-64}
+At one million keys, the byte-label tree used
+\textbf{\saving{generated-1000000-64}{bytes} less memory} and took
+\textbf{\saving{generated-1000000-64}{mean} less time} per search than the balanced binary tree.
+\divider
+\kicker{WHICH TREE TO USE}
+Choose the succinct tree with byte labels when memory is limited. For the fastest successful searches on these datasets, choose the pointer ternary tree. It uses about 14.2 times as much storage.
+\vfill
+\kicker{HOW TO READ THE CHARTS}
+\note{Each column starts at zero and scales to its largest value within that dataset. Shorter bars are better. One MiB is 1,048,576 bytes. Time is wall-clock microseconds per query, averaged over shuffled passes. The datasets differ in key distribution as well as size.}
+\newpage
+
+\titleline{Measurements by workload}
+Every pass searched each key once. In the mixed test, each word also had a matching miss made by adding an exclamation mark to the end.
+\par\vspace{5pt}
+{\small\renewcommand{\arraystretch}{1.25}%
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+\textbf{Representation} & \textbf{Bytes} & \textbf{MiB} & \textbf{Mean (\us)} & \textbf{Median (\us)} & \textbf{p95 (\us)}\\
+\midrule
+\block{words-full-64}{235,976 words \enspace / \enspace all hits \enspace / \enspace 100 passes}
+\midrule
+\block{generated-1000000-64}{1,000,000 generated keys \enspace / \enspace all hits \enspace / \enspace 20 passes}
+\midrule
+\block{words-mixed-64}{235,976 words \enspace / \enspace 50\% hits \enspace / \enspace 471,952 queries per pass, 20 passes}
+\bottomrule
+\end{tabular*}\par}
+\note{The median and 95th percentile summarize pass averages. Individual queries can take longer. Memory includes each tree's owned data and indexes.}
+\sectionline{Average search time across word-list samples}
+{\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Time per query (\us)} & \textbf{16,384} & \textbf{131,072} & \textbf{235,976} & \textbf{235,976 mixed}\\
+\midrule
+\timingrow{binary}{Balanced binary}
+\timingrow{ternary}{Pointer ternary}
+\timingrow{succinct}{\textcolor{Teal}{\bfseries Succinct, byte labels}}
+\timingrow{dense}{Succinct, dense labels}
+\bottomrule
+\end{tabular*}\par}
+The balanced binary tree was slightly faster than the byte-label tree on the smallest sample. The order reversed on the two larger samples. These three observations do not identify a universal crossover size.
+\par
+On the mixed workload, the byte-label tree took \textbf{\saving{words-mixed-64}{mean} less time} per query than the balanced binary tree. Both handled 9,439,040 queries across 20 passes.
+\vfill
+\note{The absent extensions test rejection after a long match. Unrelated misses can finish much earlier.}
+\newpage
+
+\titleline{What explains the tradeoff?}
+\sectionline{Where the bytes go}
+The full dictionary has 793,014 ternary character nodes. The pointer tree needs 32 bytes per node including alignment. Its succinct counterpart records child presence with bits and uses a rank directory to locate each node's label.
+\par
+The balanced binary tree uses one 24-byte node per word. Its nodes account for 5,663,424 bytes, its strings for 2,493,885 bytes and its header for 40 bytes.
+\par\vspace{4pt}
+{\small\renewcommand{\arraystretch}{1.17}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+\textbf{Full word list, retained bytes} & \textbf{Byte labels} & \textbf{Dense labels}\\
+\midrule
+Header and terminal flags & 99,263 & 99,263\\
+Child bitmap and rank directory & 892,146 & 892,146\\
+Label stream & 793,014 & 233,178\\
+Delimiters, index and alphabet & 0 & 699,593\\
+\midrule
+\textbf{Total} & \textbf{\numprint{0}{\get{words-full-64}{succinct}{bytes}}} & \textbf{\numprint{0}{\get{words-full-64}{dense}{bytes}}}\\
+\bottomrule
+\end{tabular*}\par}
+Dense coding saved 559,836 bytes in the label stream. Finding the start and end of each code required extra storage and two select operations per visited node. The result was a net increase of 139,757 bytes and a longer search.
+\sectionline{How the tests ran}
+\textbf{Build.} The C11 simulator sorted and deduplicated keys. The binary tree splits at the median and owns its strings. Median-first insertion built the pointer ternary tree. Both packed variants encode that same tree in breadth-first order and store a bit for each word ending.
+\par
+\textbf{Measurement.} Before timing, every answer was compared with binary search over the sorted input. Each pass used a common shuffled order, rotated the starting tree, timed lookups with a monotonic clock and checked the hit count. Construction, shuffling and verification were excluded. The seed was 42.
+\par
+\textbf{Scope.} Memory counts retained allocation requests including padding. Temporary queues, allocator metadata, input buffers and process overhead are excluded. Peak memory during construction can be higher. All indexes coexisted in one process.
+\par
+\textbf{Host.} Apple M1, 8 GiB RAM, macOS 27.0.1 arm64, Apple Clang 21.0.0, C11 with \texttt{-O3 -g}. The results describe a single machine and one sample seed.
+\vfill
+\kicker{PUBLICATION RECOMMENDATION}
+\textbf{Revise before submission.} The manuscript reports a threefold slowdown. Its Table I means imply 5.13 times the pointer tree's search time for byte labels and 138.16 times for dense labels. The new tests also show that label compression increased total storage on both large datasets.
+\par
+\note{These measurements use a new implementation and replacement inputs. The repository includes the detailed publication review, raw results, source code and reproduction commands.}
+\end{document}
